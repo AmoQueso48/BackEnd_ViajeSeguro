@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/viajes")
+@RequestMapping("/api/v1/viajes")
 @RequiredArgsConstructor
 @Tag(name = "Viajes", description = "Operaciones CRUD de solicitud, asignación, estado y calificación de viajes")
 public class ViajeController {
@@ -56,14 +56,14 @@ public class ViajeController {
 
     @PutMapping("/{id}/estado")
     @Operation(summary = "Actualizar estado del viaje (EN_CURSO, FINALIZADO, CON_RETRASO)")
-    public ResponseEntity<Viaje> actualizarEstado(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        return ResponseEntity.ok(viajeService.actualizarEstado(id, body.get("estado")));
+    public ResponseEntity<Viaje> actualizarEstado(@PathVariable Long id, @RequestBody Map<String, String> body, Authentication authentication) {
+        return ResponseEntity.ok(viajeService.actualizarEstado(id, body.get("estado"), authentication.getName()));
     }
 
     @PutMapping("/{id}/calificar")
     @Operation(summary = "Calificar un viaje finalizado (Cliente)")
-    public ResponseEntity<Viaje> calificar(@PathVariable Long id, @RequestBody Map<String, Integer> body) {
-        return ResponseEntity.ok(viajeService.calificarViaje(id, body.get("calificacion")));
+    public ResponseEntity<Viaje> calificar(@PathVariable Long id, @RequestBody Map<String, Integer> body, Authentication authentication) {
+        return ResponseEntity.ok(viajeService.calificarViaje(id, body.get("calificacion"), authentication.getName()));
     }
 
     @DeleteMapping("/{id}")

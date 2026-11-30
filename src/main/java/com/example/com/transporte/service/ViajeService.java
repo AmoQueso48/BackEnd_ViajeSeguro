@@ -12,8 +12,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 @RequiredArgsConstructor
 public class ViajeService {
 
@@ -42,6 +46,10 @@ public class ViajeService {
     }
 
     public Viaje crearViaje(ViajeRequest request, String emailCliente) {
+        if (request.getOrigen() == null || request.getOrigen().isBlank() || request.getDestino() == null || request.getDestino().isBlank()
+                || request.getCantidadPasajeros() == null || request.getCantidadPasajeros() < 1 || request.getCantidadPasajeros() > 50
+                || request.getTipoServicio() == null || !List.of("SR001", "SR002", "SR003", "SR004").contains(request.getTipoServicio()) || request.getFechaHora() == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Datos del viaje inválidos");
         Usuario cliente = usuarioRepository.findByEmail(emailCliente)
                 .orElseThrow(() -> new RuntimeException("Cliente no encontrado"));
 
@@ -58,13 +66,19 @@ public class ViajeService {
     }
 
     public Viaje asignarVehiculoYConductor(Long viajeId, AsignacionRequest request) {
-        Viaje viaje = viajeRepository.findById(viajeId)
-                .orElseThrow(() -> new RuntimeException("Viaje no encontrado"));
-        Vehiculo vehiculo = vehiculoRepository.findById(request.getVehiculoId())
-                .orElseThrow(() -> new RuntimeException("Vehículo no encontrado"));
-        Usuario conductor = usuarioRepository.findById(request.getConductorId())
-                .orElseThrow(() -> new RuntimeException("Conductor no encontrado"));
+        if (request.getVehiculoId() == null || request.getConductorId() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona recursos");
+        Viaje viaje = viajeRepository.buscarParaActualizar(viajeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Viaje no encontrado"));
+        Vehiculo vehiculo = vehiculoRepository.buscarParaActualizar(request.getVehiculoId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehículo no encontrado"));
+        Usuario conductor = usuarioRepository.buscarParaActualizar(request.getConductorId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conductor no encontrado"));
 
+        if (!"PENDIENTE".equals(viaje.getEstado()) || !"DISPONIBLE".equals(vehiculo.getEstado())
+                || !"CONDUCTOR".equals(conductor.getRol()) || vehiculo.getCapacidad() < viaje.getCantidadPasajeros()
+                || viajeRepository.findByConductorId(conductor.getId()).stream().anyMatch(v -> List.of("ASIGNADO", "EN_CURSO", "CON_RETRASO").contains(v.getEstado()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Recursos no disponibles o capacidad insuficiente");
+        }
         viaje.setVehiculo(vehiculo);
         viaje.setConductor(conductor);
         viaje.setEstado("ASIGNADO");
@@ -75,25 +89,40 @@ public class ViajeService {
         return viajeRepository.save(viaje);
     }
 
-    public Viaje actualizarEstado(Long viajeId, String nuevoEstado) {
-        Viaje viaje = viajeRepository.findById(viajeId)
-                .orElseThrow(() -> new RuntimeException("Viaje no encontrado"));
-        viaje.setEstado(nuevoEstado.toUpperCase());
+    public Viaje actualizarEstado(Long viajeId, String nuevoEstado, String email) {
+        Viaje viaje = viajeRepository.buscarParaActualizar(viajeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Viaje no encontrado"));
+        Usuario actor = usuarioRepository.findByEmail(email).orElseThrow();
+        if (!"ADMIN".equals(actor.getRol()) && (viaje.getConductor() == null || !viaje.getConductor().getId().equals(actor.getId())))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Viaje ajeno");
+        String actual = viaje.getEstado();
+        if (nuevoEstado == null || !(("ASIGNADO".equals(actual) && "EN_CURSO".equals(nuevoEstado))
+                || (List.of("EN_CURSO", "CON_RETRASO").contains(actual) && List.of("EN_CURSO", "CON_RETRASO", "FINALIZADO").contains(nuevoEstado))))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cambio de estado inválido");
+        viaje.setEstado(nuevoEstado);
+        if ("FINALIZADO".equals(nuevoEstado) && viaje.getVehiculo() != null) {
+            viaje.getVehiculo().setEstado("DISPONIBLE");
+            vehiculoRepository.save(viaje.getVehiculo());
+        }
         return viajeRepository.save(viaje);
     }
 
-    public Viaje calificarViaje(Long viajeId, Integer calificacion) {
-        Viaje viaje = viajeRepository.findById(viajeId)
-                .orElseThrow(() -> new RuntimeException("Viaje no encontrado"));
+    public Viaje calificarViaje(Long viajeId, Integer calificacion, String email) {
+        Viaje viaje = viajeRepository.buscarParaActualizar(viajeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Viaje no encontrado"));
+        if (!viaje.getCliente().getEmail().equals(email)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Viaje ajeno");
+        if (calificacion == null || calificacion < 1 || calificacion > 5) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Calificación entre 1 y 5");
+        if (!"FINALIZADO".equals(viaje.getEstado()) || viaje.getCalificacion() != null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Viaje no calificable");
         viaje.setCalificacion(calificacion);
-        viaje.setEstado("FINALIZADO");
         return viajeRepository.save(viaje);
     }
 
     public void eliminarViaje(Long viajeId) {
         if (!viajeRepository.existsById(viajeId)) {
-            throw new RuntimeException("Viaje no encontrado");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Viaje no encontrado");
         }
+        Viaje viaje = viajeRepository.buscarParaActualizar(viajeId).orElseThrow();
+        if (!"PENDIENTE".equals(viaje.getEstado())) throw new ResponseStatusException(HttpStatus.CONFLICT, "Solo se eliminan solicitudes pendientes");
         viajeRepository.deleteById(viajeId);
     }
 }

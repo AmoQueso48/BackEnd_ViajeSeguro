@@ -14,9 +14,11 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
-@RequestMapping("/api/novedades")
+@RequestMapping("/api/v1/novedades")
 @RequiredArgsConstructor
 @Tag(name = "Novedades", description = "Reporte de incidencias por parte del conductor")
 public class NovedadController {
@@ -32,10 +34,14 @@ public class NovedadController {
 
     @PostMapping
     @Operation(summary = "Reportar una novedad en un viaje (Conductor)")
-    public ResponseEntity<Novedad> crear(@RequestBody NovedadRequest request) {
+    public ResponseEntity<Novedad> crear(@RequestBody NovedadRequest request, Authentication auth) {
+        if (request.getViajeId() == null || request.getTipoNovedad() == null || request.getTipoNovedad().isBlank() || request.getDescripcion() == null || request.getDescripcion().isBlank() || request.getDescripcion().length() > 500)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Datos de novedad inválidos");
         Viaje viaje = viajeRepository.findById(request.getViajeId())
-                .orElseThrow(() -> new RuntimeException("Viaje no encontrado"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Viaje no encontrado"));
 
+        if (viaje.getConductor() == null || !viaje.getConductor().getEmail().equals(auth.getName())) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Viaje ajeno");
+        if (!List.of("ASIGNADO", "EN_CURSO", "CON_RETRASO").contains(viaje.getEstado())) throw new ResponseStatusException(HttpStatus.CONFLICT, "Viaje no activo");
         Novedad novedad = new Novedad();
         novedad.setTipoNovedad(request.getTipoNovedad());
         novedad.setDescripcion(request.getDescripcion());

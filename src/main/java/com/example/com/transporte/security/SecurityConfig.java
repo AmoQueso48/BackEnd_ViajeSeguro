@@ -29,22 +29,24 @@ public class SecurityConfig {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf.disable())
-            .headers(headers -> headers.frameOptions(frame -> frame.disable())) // Permite ver H2 Console
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, ex) -> res.sendError(401))
+                .accessDeniedHandler((req, res, ex) -> res.sendError(403)))
             .authorizeHttpRequests(auth -> auth
-                // Rutas públicas (Login, Registro, Swagger, H2)
-                .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
-                .requestMatchers("/h2-console/**").permitAll()
-
-                // Reglas por Rol según las pantallas de la app
-                .requestMatchers(HttpMethod.POST, "/api/viajes").hasRole("CLIENTE")
-                .requestMatchers(HttpMethod.PUT, "/api/viajes/*/calificar").hasRole("CLIENTE")
-                .requestMatchers(HttpMethod.PUT, "/api/viajes/*/asignar").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.POST, "/api/novedades").hasRole("CONDUCTOR")
-
-                // El resto de endpoints de viajes, vehículos y novedades requieren estar autenticado
-                .anyRequest().authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/v1/auth/conductores").hasRole("ADMIN")
+                .requestMatchers("/api/v1/auth/me", "/api/v1/auth/refresh").authenticated()
+                .requestMatchers("/api/v1/vehiculos/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/viajes/mis-viajes").hasAnyRole("CLIENTE", "CONDUCTOR", "ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/v1/viajes").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.PUT, "/api/v1/viajes/*/calificar").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.PUT, "/api/v1/viajes/*/estado").hasAnyRole("ADMIN", "CONDUCTOR")
+                .requestMatchers("/api/v1/viajes/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/v1/novedades").hasRole("CONDUCTOR")
+                .requestMatchers("/api/v1/novedades/**").hasRole("ADMIN")
+                .anyRequest().denyAll()
             )
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
@@ -54,10 +56,10 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:3000", "http://localhost:5173")); // Puertos comunes de React
+        config.setAllowedOrigins(List.of("http://localhost:3000", "http://localhost:5173", "http://127.0.0.1:5173")); // Puertos comunes de React
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
-        config.setAllowCredentials(true);
+        config.setAllowCredentials(false);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);

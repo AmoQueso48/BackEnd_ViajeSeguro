@@ -27,15 +27,15 @@ public class Viaje {
     private Integer cantidadPasajeros;
 
     @Column(nullable = false)
-    private String tipoServicio; // Ej: "Transporte escolar (SR001)"
+    private String tipoServicio;
 
     @Column(nullable = false)
     private LocalDateTime fechaHora;
 
     @Column(nullable = false)
-    private String estado; // "PENDIENTE", "ASIGNADO", "EN_CURSO", "FINALIZADO", "CON_RETRASO"
+    private String estado;
 
-    private Integer calificacion; // 1 a 5 (cuando finaliza)
+    private Integer calificacion;
 
     @ManyToOne
     @JoinColumn(name = "cliente_id", nullable = false)
@@ -43,9 +43,9 @@ public class Viaje {
 
     @ManyToOne
     @JoinColumn(name = "conductor_id")
-    private Usuario conductor; // Nulo mientras este PENDIENTE
+    private Usuario conductor;
 
     @ManyToOne
     @JoinColumn(name = "vehiculo_id")
-    private Vehiculo vehiculo; // Nulo mientras este PENDIENTE
+    private Vehiculo vehiculo;
 }

@@ -17,14 +17,14 @@ public class Vehiculo {
     private Long id;
 
     @Column(nullable = false, unique = true)
-    private String patente; // Ej: "AB1234"
+    private String patente;
 
     @Column(nullable = false)
-    private String modelo; // Ej: "Mercedes BUS 400"
+    private String modelo;
 
     @Column(nullable = false)
-    private Integer capacidad; // Ej: 50
+    private Integer capacidad;
 
     @Column(nullable = false)
-    private String estado; // "DISPONIBLE", "EN_RUTA", "FUERA_DE_SERVICIO"
+    private String estado;
 }

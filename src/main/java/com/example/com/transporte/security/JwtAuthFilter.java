@@ -13,13 +13,17 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import com.example.com.transporte.repository.UsuarioRepository;
 
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
 
-    public JwtAuthFilter(JwtService jwtService) {
+    private final UsuarioRepository usuarios;
+
+    public JwtAuthFilter(JwtService jwtService, UsuarioRepository usuarios) {
+        this.usuarios = usuarios;
         this.jwtService = jwtService;
     }
 
@@ -41,7 +45,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             final String rol = jwtService.extraerRol(jwt);
 
             if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                if (jwtService.esTokenValido(jwt, email)) {
+                if (jwtService.esTokenValido(jwt, email) && usuarios.findByEmail(email).map(u -> u.getRol().equals(rol)).orElse(false)) {
                     var authority = new SimpleGrantedAuthority("ROLE_" + rol.toUpperCase());
                     var authToken = new UsernamePasswordAuthenticationToken(email, null, List.of(authority));
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
@@ -49,7 +53,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 }
             }
         } catch (Exception e) {
-            // Token inválido o expirado
+
         }
 
         filterChain.doFilter(request, response);

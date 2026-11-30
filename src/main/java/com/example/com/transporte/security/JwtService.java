@@ -20,9 +20,14 @@ public class JwtService {
     @Value("${jwt.expiration}")
     private long jwtExpiration;
 
-    private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
+    private SecretKey signingKey;
+
+    @jakarta.annotation.PostConstruct
+    void inicializarClave() {
+        signingKey = secretKey.isBlank() ? Jwts.SIG.HS256.key().build() : Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
     }
+
+    private SecretKey getSigningKey() { return signingKey; }
 
     public String generarToken(String email, String rol) {
         return Jwts.builder()

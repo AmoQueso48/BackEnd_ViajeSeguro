@@ -15,10 +15,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
 @Tag(name = "Autenticación y Usuarios", description = "Registro, login con JWT y consulta de conductores")
 public class AuthController {
@@ -30,12 +32,16 @@ public class AuthController {
     @PostMapping("/register")
     @Operation(summary = "Registrar un nuevo usuario")
     public ResponseEntity<?> registrar(@RequestBody RegistroRequest request) {
+        if (request.getNombreCompleto() == null || request.getNombreCompleto().isBlank()
+                || request.getEmail() == null || !request.getEmail().matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")
+                || request.getPassword() == null || request.getPassword().length() < 6) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", "Datos de registro inválidos"));
+        }
         if (usuarioRepository.existsByEmail(request.getEmail())) {
             return ResponseEntity.badRequest().body(Map.of("mensaje", "El email ya está registrado"));
         }
 
-        String rolAsignado = (request.getRol() == null || request.getRol().isBlank())
-                ? "CLIENTE" : request.getRol().toUpperCase();
+        String rolAsignado = "CLIENTE";
 
         Usuario nuevo = new Usuario();
         nuevo.setNombreCompleto(request.getNombreCompleto());
@@ -53,6 +59,7 @@ public class AuthController {
     @PostMapping("/login")
     @Operation(summary = "Iniciar sesión y obtener token JWT")
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+        if (request.getEmail() == null || request.getPassword() == null) return ResponseEntity.badRequest().build();
         Usuario usuario = usuarioRepository.findByEmail(request.getEmail()).orElse(null);
 
         if (usuario == null || !passwordEncoder.matches(request.getPassword(), usuario.getPassword())) {
@@ -66,6 +73,17 @@ public class AuthController {
 
         String token = jwtService.generarToken(usuario.getEmail(), usuario.getRol());
         return ResponseEntity.ok(new AuthResponse(token, usuario.getId(), usuario.getNombreCompleto(), usuario.getEmail(), usuario.getRol()));
+    }
+
+    @GetMapping("/me")
+    public Usuario sesion(Authentication auth) {
+        return usuarioRepository.findByEmail(auth.getName()).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    }
+
+    @PostMapping("/refresh")
+    public AuthResponse renovar(Authentication auth) {
+        Usuario u = sesion(auth);
+        return new AuthResponse(jwtService.generarToken(u.getEmail(), u.getRol()), u.getId(), u.getNombreCompleto(), u.getEmail(), u.getRol());
     }
 
     @GetMapping("/conductores")
