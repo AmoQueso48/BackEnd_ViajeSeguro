@@ -57,7 +57,9 @@ public class VehiculoController {
         Map<String, Integer> metricas = new HashMap<>();
         metricas.put("utilizacionFlota", utilizacionFlota);
         metricas.put("viajesConRetraso", pctRetraso);
-        metricas.put("aumentoCombustible", 15);
+        metricas.put("viajesFinalizados", viajeRepository.findByEstado("FINALIZADO").size());
+        metricas.put("viajesPendientes", viajeRepository.findByEstado("PENDIENTE").size());
+        metricas.put("pasajerosTransportados", viajeRepository.findByEstado("FINALIZADO").stream().mapToInt(v -> v.getCantidadPasajeros()).sum());
         metricas.put("vehiculosFueraServicio", pctFueraServicio);
 
         return ResponseEntity.ok(metricas);

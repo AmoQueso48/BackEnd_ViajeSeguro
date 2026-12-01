@@ -26,5 +26,24 @@ public class Vehiculo {
     private Integer capacidad;
 
     @Column(nullable = false)
-    private String estado;
+    private String estado; // "DISPONIBLE", "EN_RUTA", "FUERA_DE_SERVICIO"
+    private Integer kilometraje;
+    private Integer proximoMantenimiento;
+
+    public Vehiculo(Long id, String patente, String modelo, Integer capacidad, String estado) {
+        this.id = id;
+        this.patente = patente;
+        this.modelo = modelo;
+        this.capacidad = capacidad;
+        this.estado = estado;
+    }
+
+    @Transient
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    public String getAlertaMantenimiento() {
+        if (kilometraje == null || proximoMantenimiento == null) return "SIN_DATOS";
+        if (kilometraje >= proximoMantenimiento) return "VENCIDO";
+        if (proximoMantenimiento - kilometraje <= 1000) return "PROXIMO";
+        return "AL_DIA";
+    }
 }

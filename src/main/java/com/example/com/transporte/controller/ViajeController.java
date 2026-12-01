@@ -66,6 +66,12 @@ public class ViajeController {
         return ResponseEntity.ok(viajeService.calificarViaje(id, body.get("calificacion"), authentication.getName()));
     }
 
+    @PutMapping("/{id}/cancelar")
+    @Operation(summary = "Cancelar una solicitud pendiente propia (Cliente)")
+    public Viaje cancelar(@PathVariable Long id, Authentication auth) {
+        return viajeService.cancelarViaje(id, auth.getName());
+    }
+
     @DeleteMapping("/{id}")
     @Operation(summary = "Eliminar o cancelar un viaje")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {

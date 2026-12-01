@@ -20,10 +20,16 @@ public class JwtService {
     @Value("${jwt.expiration}")
     private long jwtExpiration;
 
+    @Value("${app.ec2:false}")
+    private boolean ec2;
+
     private SecretKey signingKey;
 
     @jakarta.annotation.PostConstruct
     void inicializarClave() {
+        if (ec2 && (secretKey.isBlank() || secretKey.getBytes(StandardCharsets.UTF_8).length < 32)) {
+            throw new IllegalStateException("EC2 requiere JWT_SECRET de al menos 32 bytes.");
+        }
         signingKey = secretKey.isBlank() ? Jwts.SIG.HS256.key().build() : Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
     }
 

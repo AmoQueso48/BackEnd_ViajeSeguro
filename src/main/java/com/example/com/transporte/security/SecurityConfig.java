@@ -41,7 +41,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/vehiculos/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/viajes/mis-viajes").hasAnyRole("CLIENTE", "CONDUCTOR", "ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/viajes").hasRole("CLIENTE")
-                .requestMatchers(HttpMethod.PUT, "/api/v1/viajes/*/calificar").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.PUT, "/api/v1/viajes/*/calificar", "/api/v1/viajes/*/cancelar").hasRole("CLIENTE")
                 .requestMatchers(HttpMethod.PUT, "/api/v1/viajes/*/estado").hasAnyRole("ADMIN", "CONDUCTOR")
                 .requestMatchers("/api/v1/viajes/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/novedades").hasRole("CONDUCTOR")
@@ -56,7 +56,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:3000", "http://localhost:5173", "http://127.0.0.1:5173")); // Puertos comunes de React
+        config.setAllowedOrigins(List.of("http://localhost:3000", "http://localhost:5173", "http://127.0.0.1:5173"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(false);

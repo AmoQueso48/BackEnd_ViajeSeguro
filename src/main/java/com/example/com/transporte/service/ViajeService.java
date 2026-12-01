@@ -50,6 +50,8 @@ public class ViajeService {
                 || request.getCantidadPasajeros() == null || request.getCantidadPasajeros() < 1 || request.getCantidadPasajeros() > 50
                 || request.getTipoServicio() == null || !List.of("SR001", "SR002", "SR003", "SR004").contains(request.getTipoServicio()) || request.getFechaHora() == null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Datos del viaje inválidos");
+        if (!request.getFechaHora().isAfter(java.time.LocalDateTime.now()) || request.getOrigen().trim().equalsIgnoreCase(request.getDestino().trim()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha debe ser futura y la ruta debe tener destinos distintos");
         Usuario cliente = usuarioRepository.findByEmail(emailCliente)
                 .orElseThrow(() -> new RuntimeException("Cliente no encontrado"));
 
@@ -75,7 +77,7 @@ public class ViajeService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conductor no encontrado"));
 
         if (!"PENDIENTE".equals(viaje.getEstado()) || !"DISPONIBLE".equals(vehiculo.getEstado())
-                || !"CONDUCTOR".equals(conductor.getRol()) || vehiculo.getCapacidad() < viaje.getCantidadPasajeros()
+                || "VENCIDO".equals(vehiculo.getAlertaMantenimiento()) || !"CONDUCTOR".equals(conductor.getRol()) || vehiculo.getCapacidad() < viaje.getCantidadPasajeros()
                 || viajeRepository.findByConductorId(conductor.getId()).stream().anyMatch(v -> List.of("ASIGNADO", "EN_CURSO", "CON_RETRASO").contains(v.getEstado()))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Recursos no disponibles o capacidad insuficiente");
         }
@@ -114,6 +116,15 @@ public class ViajeService {
         if (calificacion == null || calificacion < 1 || calificacion > 5) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Calificación entre 1 y 5");
         if (!"FINALIZADO".equals(viaje.getEstado()) || viaje.getCalificacion() != null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Viaje no calificable");
         viaje.setCalificacion(calificacion);
+        return viajeRepository.save(viaje);
+    }
+
+    public Viaje cancelarViaje(Long id, String email) {
+        Viaje viaje = viajeRepository.buscarParaActualizar(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Viaje no encontrado"));
+        if (!viaje.getCliente().getEmail().equals(email)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Viaje ajeno");
+        if (!"PENDIENTE".equals(viaje.getEstado())) throw new ResponseStatusException(HttpStatus.CONFLICT, "Solo se cancelan solicitudes pendientes");
+        viaje.setEstado("CANCELADO");
         return viajeRepository.save(viaje);
     }
 
