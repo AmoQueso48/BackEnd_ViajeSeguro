@@ -1,0 +1,8 @@
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: monolito-actual
+          uri: "${MONOLITO_URL:http://localhost:8081}"
+          predicates:
+            - Path=/api/v1/**

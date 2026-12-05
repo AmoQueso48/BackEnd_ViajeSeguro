@@ -1,0 +1,63 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      httpclient:
+        connect-timeout: 3000
+        response-timeout: 30s
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "${FRONTEND_URL:http://localhost:5173}"
+              - "http://127.0.0.1:5173"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            maxAge: 3600
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+      routes:
+        - id: ms-usuarios
+          uri: "${MS_USUARIOS_URL:http://localhost:8081}"
+          predicates:
+            - Path=/api/v1/auth/**,/api/v1/usuarios/**
+          filters:
+            - PrefixPath=/ms-usuarios
+
+        - id: ms-flota
+          uri: "${MS_FLOTA_URL:http://localhost:8082}"
+          predicates:
+            - Path=/api/v1/vehiculos/**
+          filters:
+            - PrefixPath=/ms-flota
+
+        - id: ms-viajes
+          uri: "${MS_VIAJES_URL:http://localhost:8083}"
+          predicates:
+            - Path=/api/v1/viajes/**,/api/v1/novedades/**
+          filters:
+            - PrefixPath=/ms-viajes
+
+        - id: ms-reportes
+          uri: "${MS_REPORTES_URL:http://localhost:8084}"
+          predicates:
+            - Path=/api/v1/reportes/**
+          filters:
+            - PrefixPath=/ms-reportes
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
