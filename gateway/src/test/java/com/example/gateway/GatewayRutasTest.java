@@ -17,17 +17,22 @@ class GatewayRutasTest {
     private RouteLocator routeLocator;
 
     @Test
-    void elContextoArranca() {
-        assertThat(routeLocator).isNotNull();
-    }
-
-    @Test
-    void exponeUnaRutaPorCadaMicroservicio() {
+    void exponeLasRutasDeIdentidadYLaDeRespaldo() {
         List<String> ids = routeLocator.getRoutes()
                 .map(Route::getId)
                 .collectList()
                 .block();
 
-        assertThat(ids).containsExactlyInAnyOrder("ms-usuarios", "ms-flota", "ms-viajes", "ms-reportes");
+        assertThat(ids).containsExactlyInAnyOrder("identidad-acceso", "identidad-personas", "legado-monolito");
+    }
+
+    @Test
+    void laRutaDeRespaldoEsLaUltima() {
+        List<String> ids = routeLocator.getRoutes()
+                .map(Route::getId)
+                .collectList()
+                .block();
+
+        assertThat(ids).last().isEqualTo("legado-monolito");
     }
 }

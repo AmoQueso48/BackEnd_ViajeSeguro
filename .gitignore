@@ -34,3 +34,13 @@ build/
 
 /data/
 .env
+
+# Archivos locales y compilaciones
+**/target/
+**/data/
+**/.env
+**/.env.*
+*.log
+*.pem
+*.jks
+*.p12
