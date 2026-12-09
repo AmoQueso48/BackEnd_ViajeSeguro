@@ -31,3 +31,21 @@ build/
 
 ### VS Code ###
 .vscode/
+
+/data/
+.env
+
+# Archivos locales y compilaciones
+**/target/
+**/data/
+**/.env
+**/.env.*
+*.log
+*.pem
+*.jks
+*.p12
+
+# Informes y archivos locales
+logs/
+*.mv.db
+*.trace.db

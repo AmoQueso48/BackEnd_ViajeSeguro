@@ -1,0 +1,105 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      httpclient:
+        connect-timeout: 3000
+        response-timeout: 30s
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "${FRONTEND_URL:http://localhost:5173}"
+              - "http://127.0.0.1:5173"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            maxAge: 3600
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+      routes:
+        - id: identidad-acceso
+          uri: "${MS_IDENTIDAD_URL:http://localhost:8081}"
+          predicates:
+            - Path=/api/v1/acceso/**
+          filters:
+            - RewritePath=/api/v1/acceso(?<resto>.*), /interno/identidad/auth$\{resto}
+
+        - id: identidad-personas
+          uri: "${MS_IDENTIDAD_URL:http://localhost:8081}"
+          predicates:
+            - Path=/api/v1/personas/**
+          filters:
+            - RewritePath=/api/v1/personas(?<resto>.*), /interno/identidad/usuarios$\{resto}
+
+        - id: flota-unidades
+          uri: "${MS_FLOTA_URL:http://localhost:8082}"
+          predicates:
+            - Path=/api/v1/unidades/**
+          filters:
+            - RewritePath=/api/v1/unidades(?<resto>.*), /interno/flota/vehiculos$\{resto}
+
+        - id: flota-abastecimiento
+          uri: "${MS_FLOTA_URL:http://localhost:8082}"
+          predicates:
+            - Path=/api/v1/abastecimiento/**
+          filters:
+            - RewritePath=/api/v1/abastecimiento(?<resto>.*), /interno/flota/combustible$\{resto}
+
+        - id: flota-revisiones
+          uri: "${MS_FLOTA_URL:http://localhost:8082}"
+          predicates:
+            - Path=/api/v1/revisiones/**
+          filters:
+            - RewritePath=/api/v1/revisiones(?<resto>.*), /interno/flota/mantenimiento$\{resto}
+
+        - id: operaciones-reservas
+          uri: "${MS_OPERACIONES_URL:http://localhost:8083}"
+          predicates:
+            - Path=/api/v1/reservas/**
+          filters:
+            - RewritePath=/api/v1/reservas(?<resto>.*), /interno/operaciones/viajes$\{resto}
+
+        - id: operaciones-alertas
+          uri: "${MS_OPERACIONES_URL:http://localhost:8083}"
+          predicates:
+            - Path=/api/v1/alertas/**
+          filters:
+            - RewritePath=/api/v1/alertas(?<resto>.*), /interno/operaciones/novedades$\{resto}
+
+        - id: reportes-analitica
+          uri: "${MS_REPORTES_URL:http://localhost:8084}"
+          predicates:
+            - Path=/api/v1/analitica/**
+          filters:
+            - RewritePath=/api/v1/analitica(?<resto>.*), /interno/reportes$\{resto}
+
+        - id: catalogo-tarifario
+          uri: "${MS_CATALOGO_URL:http://localhost:8085}"
+          predicates:
+            - Path=/api/v1/tarifario/**
+          filters:
+            - RewritePath=/api/v1/tarifario(?<resto>.*), /interno/catalogo/tipos-servicio$\{resto}
+
+        - id: catalogo-servicios
+          uri: "${MS_CATALOGO_URL:http://localhost:8085}"
+          predicates:
+            - Path=/api/v1/servicios/**
+          filters:
+            - RewritePath=/api/v1/servicios(?<resto>.*), /interno/catalogo/tipos-servicio$\{resto}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
